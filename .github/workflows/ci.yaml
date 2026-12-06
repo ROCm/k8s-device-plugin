@@ -1,9 +1,9 @@
 name: build and publish images
 
 on:
-  pull_request:
+  push:
     branches:
-      - master
+      - "**"
 
 permissions:
   contents: read
@@ -79,6 +79,11 @@ jobs:
 
           echo "publishing docker image"
           docker push ${IMAGE_REPO}:${TAG}
+
+      - name: display default and current branch
+        run: |
+          echo "${{ github.event.repository.default_branch }}"
+          echo "${{ github.ref_name }}"
 
   release:
     runs-on: ubuntu-26.04
