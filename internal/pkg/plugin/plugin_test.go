@@ -17,6 +17,7 @@
 package plugin
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -139,7 +140,7 @@ func TestBucketDevices(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := bucketSizes(bucketDevices(tt.gpus, tt.strategy, tt.products))
+			got := bucketSizes(bucketDevices(tt.gpus, tt.strategy, tt.products, 1))
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("bucketDevices() = %v, want %v", got, tt.want)
 			}

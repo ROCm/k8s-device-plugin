@@ -1,0 +1,90 @@
+name: build and publish images
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-images:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_REPO: exadrift/k8s-device-plugin
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: device-plugin
+          - name: labeller
+    name: build (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: exadrift/github-actions/is-default@is-default-v1
+        id: is-default
+
+      - uses: exadrift/github-actions/versioning@versioning-v1
+        id: versioning
+
+      - name: Build ${{ matrix.name }}
+        run: IMAGE_VERSION=${{ steps.versioning.outputs.version }} make build-${{ matrix.name }}
+
+      - name: Validate Helm chart versions
+        run: |
+          set -euo pipefail
+
+          # Read version from versioning step
+          EXPECTED_VERSION=${{ steps.versioning.outputs.version }}
+          EXPECTED_LBL_VERSION="labeller-${{ steps.versioning.outputs.version }}"
+
+          # Read versions from Helm values.yaml
+          DP_TAG=$(grep -A4 "^dp:" helm/amd-gpu/values.yaml | grep "tag:" | sed 's/.*tag: *"\(.*\)".*/\1/')
+          LBL_TAG=$(grep -A4 "^lbl:" helm/amd-gpu/values.yaml | grep "tag:" | sed 's/.*tag: *"\(.*\)".*/\1/')
+
+          echo "Expected dp.image.tag: ${EXPECTED_VERSION}"
+          echo "Actual dp.image.tag: ${DP_TAG}"
+          echo "Expected lbl.image.tag: ${EXPECTED_LBL_VERSION}"
+          echo "Actual lbl.image.tag: ${LBL_TAG}"
+
+          if [ "${DP_TAG}" != "${EXPECTED_VERSION}" ]; then
+            echo "ERROR: dp.image.tag (${DP_TAG}) does not match expected version (${EXPECTED_VERSION})"
+            exit 1
+          fi
+
+          if [ "${LBL_TAG}" != "${EXPECTED_LBL_VERSION}" ]; then
+            echo "ERROR: lbl.image.tag (${LBL_TAG}) does not match expected version (${EXPECTED_LBL_VERSION})"
+            exit 1
+          fi
+
+          echo "Helm chart versions are valid and match the expected versions."
+
+      - uses: docker/login-action@v4
+        if: ${{ steps.is-default.outputs.is-default == 'true' }}
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_API_KEY }}
+
+      - if: ${{ steps.is-default.outputs.is-default == 'true' }}
+        run: |
+          set -euo pipefail
+
+          if [ ${{ matrix.name }} == device-plugin ]
+          then
+            TAG=${{ steps.versioning.outputs.version }}
+          else
+            TAG=${{ matrix.name }}-${{ steps.versioning.outputs.version }}
+          fi
+
+          echo "publishing docker image"
+          docker push ${IMAGE_REPO}:${TAG}
+
+      - if: ${{ steps.is-default.outputs.is-default == 'true' }}
+        uses: exadrift/github-actions/release@release-v1
+        with:
+          tags: ${{ matrix.name }}/${{ steps.versioning.outputs.version }}
+          description: release of ${{ matrix.name }}

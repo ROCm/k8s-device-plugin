@@ -34,6 +34,11 @@ spec:
       containers:
         - name: {{ .Chart.Name }}-dp-cntr
           image: {{ .Values.dp.image.repository }}:{{ .Values.dp.image.tag | default .Chart.AppVersion }}
+          env:
+            {{- if .Values.dp.gpuReplicas }}
+            - name: GPU_REPLICAS
+              value: "{{ .Values.dp.gpuReplicas }}"
+            {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           volumeMounts:

@@ -48,12 +48,15 @@ type AMDGPUPlugin struct {
 	Products           naming.ProductIndex
 	devAllocator       allocator.Policy
 	allocatorInitError bool
+	replicas           int
 }
 
 type AMDGPUPluginOption func(*AMDGPUPlugin)
 
 func NewAMDGPUPlugin(options ...AMDGPUPluginOption) *AMDGPUPlugin {
-	amdGpuPlugin := &AMDGPUPlugin{}
+	amdGpuPlugin := &AMDGPUPlugin{
+		replicas: 1, // default to 1 replica
+	}
 	for _, option := range options {
 		option(amdGpuPlugin)
 	}
@@ -86,6 +89,12 @@ func WithStrategy(s naming.Strategy) AMDGPUPluginOption {
 func WithProducts(m naming.ProductIndex) AMDGPUPluginOption {
 	return func(p *AMDGPUPlugin) {
 		p.Products = m
+	}
+}
+
+func WithReplicas(r int) AMDGPUPluginOption {
+	return func(p *AMDGPUPlugin) {
+		p.replicas = r
 	}
 }
 
@@ -240,20 +249,29 @@ func (p *AMDGPUPlugin) PreStartContainer(ctx context.Context, r *pluginapi.PreSt
 
 // ListAndWatch returns a stream of List of Devices
 // Whenever a Device state change or a Device disappears, ListAndWatch
-// bucketDevices groups every GPU under the name it is advertised as. A plugin
-// instance serves only its own bucket; under single that is the whole node.
-func bucketDevices(gpus map[string]map[string]interface{}, strategy naming.Strategy, products naming.ProductIndex) map[string][]*pluginapi.Device {
+// bucketDevices groups every GPU under the name it is advertised as, with optional replication.
+// A plugin instance serves only its own bucket; under single that is the whole node.
+// When replicas > 1, each GPU is exposed 'replicas' times with unique device IDs.
+func bucketDevices(gpus map[string]map[string]interface{}, strategy naming.Strategy, products naming.ProductIndex, replicas int) map[string][]*pluginapi.Device {
 	buckets := make(map[string][]*pluginapi.Device)
+	
 	for id, device := range gpus {
 		resource := naming.ResourceName(device, strategy, products)
 		numa := int64(device["numaNode"].(int))
 		glog.Infof("Watching GPU with bus ID: %s NUMA Node: %d Resource: %s", id, numa, resource)
 
-		buckets[resource] = append(buckets[resource], &pluginapi.Device{
-			ID:       id,
-			Health:   pluginapi.Healthy,
-			Topology: &pluginapi.TopologyInfo{Nodes: []*pluginapi.NUMANode{{ID: numa}}},
-		})
+		// Create 'replicas' number of devices for each GPU
+		for r := 0; r < replicas; r++ {
+			// Create a unique device ID by appending the replica index
+			// Format: original_id_replica_r
+			replicaID := fmt.Sprintf("%s_replica%d", id, r)
+			
+			buckets[resource] = append(buckets[resource], &pluginapi.Device{
+				ID:       replicaID,
+				Health:   pluginapi.Healthy,
+				Topology: &pluginapi.TopologyInfo{Nodes: []*pluginapi.NUMANode{{ID: numa}}},
+			})
+		}
 	}
 	return buckets
 }
@@ -265,7 +283,7 @@ func (p *AMDGPUPlugin) ListAndWatch(e *pluginapi.Empty, s pluginapi.DevicePlugin
 
 	glog.Infof("Found %d AMDGPUs", len(p.AMDGPUs))
 
-	resourceTypeDevs := bucketDevices(p.AMDGPUs, p.Strategy, p.Products)
+	resourceTypeDevs := bucketDevices(p.AMDGPUs, p.Strategy, p.Products, p.replicas)
 
 	// Every response is a full replacement list, so an empty one asserts that
 	// every device went away, where sending nothing leaves kubelet's last
@@ -383,6 +401,19 @@ type AMDGPULister struct {
 	Signal        chan os.Signal
 	Strategy      naming.Strategy
 	Products      naming.ProductIndex
+	replicas      int
+}
+
+// NewAMDGPULister creates a new AMDGPULister with the specified configuration
+func NewAMDGPULister(strategy naming.Strategy, products naming.ProductIndex, replicas int) *AMDGPULister {
+	return &AMDGPULister{
+		ResUpdateChan: make(chan dpm.PluginNameList),
+		Heartbeat:     make(chan bool),
+		Signal:        make(chan os.Signal),
+		Strategy:      strategy,
+		Products:      products,
+		replicas:      replicas,
+	}
 }
 
 // GetResourceNamespace must return namespace (vendor ID) of implemented Lister. e.g. for
@@ -419,6 +450,7 @@ func (l *AMDGPULister) NewPlugin(resourceLastName string) dpm.PluginInterface {
 		WithStrategy(l.Strategy),
 		WithProducts(l.Products),
 		WithAllocator(allocator.NewBestEffortPolicy()),
+		WithReplicas(l.replicas),
 	}
 	return NewAMDGPUPlugin(options...)
 }

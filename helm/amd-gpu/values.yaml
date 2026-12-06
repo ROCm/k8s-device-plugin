@@ -6,10 +6,17 @@ labeller:
 
 dp:
   image:
-    repository: docker.io/rocm/k8s-device-plugin
+    repository: docker.io/exadrift/k8s-device-plugin
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "1.31.0.9"
+    tag: "0.0.1"
   resources: {}
+
+  # Number of replicas to expose for each GPU. Useful for sharing a single GPU
+  # across multiple pods. Set to 1 for no replication (default behavior).
+  # For example, setting this to 2 will expose each GPU as 2 separate devices,
+  # allowing two pods to share the same GPU.
+  gpuReplicas: 1
+
   # Set daemonsets updateStrategy for device plugin
   updateStrategy:
     type: RollingUpdate
@@ -19,7 +26,7 @@ dp:
 lbl:
   image:
     repository: docker.io/rocm/k8s-device-plugin
-    tag: "labeller-1.31.0.9"
+    tag: "labeller-0.0.1"
   serviceAccount:
     annotations: {}
   securityContext:
@@ -32,7 +39,7 @@ lbl:
       drop:
         - ALL
     readOnlyRootFilesystem: false # true if -logtostderr flag set in labeller
-  # If you do want to specify resources, uncomment the following lines, 
+  # If you do want to specify resources, uncomment the following lines,
   # adjust them as necessary, and remove the curly braces after 'resources:'.
   resources: {}
     # limits:

@@ -42,6 +42,19 @@ If you want to enable the experimental device health check, please use `k8s-ds-a
 
 If you want to deploy this device plugin using Helm, a [Helm Chart][helmamdgpu] is available via [Artifact Hub][artifacthub].
 
+### GPU Replication
+
+To share a single GPU across multiple pods, you can configure the device plugin to expose n-replicas of each GPU. This is done by setting the `dp.gpuReplicas` value in your `values.yaml`:
+
+```yaml
+dp:
+  gpuReplicas: 2  # Expose each GPU as 2 separate devices
+```
+
+When set to a value greater than 1, each GPU will be exposed that many times to Kubernetes. For example, if you have 2 GPUs and set `gpuReplicas: 2`, you will have 4 devices available (2 replicas × 2 GPUs).
+
+This is useful when you want to allow multiple pods to share the same GPU, with each pod receiving its own device allocation.
+
 ## Example workload
 
 You can restrict workloads to a node with a GPU by adding `resources.limits` to the pod definition.  An example pod definition is provided in `example/pod/alexnet-gpu.yaml`.  This pod runs the timing benchmark for AlexNet on AMD GPU and then goes to sleep. You can create the pod by running:
