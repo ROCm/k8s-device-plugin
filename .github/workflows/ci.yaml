@@ -95,8 +95,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: exadrift/github-actions/versioning@versioning-v1
+        id: versioning
+
       - if: github.ref_name == github.event.repository.default_branch
         uses: exadrift/github-actions/release@release-v1
         with:
-          tags: ${{ matrix.name }}/${{ steps.versioning.outputs.version }}
-          description: release of ${{ matrix.name }}
+          tags: ${{ steps.versioning.outputs.version }}
+          description: k8s-device-plugin
