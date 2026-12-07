@@ -1,4 +1,10 @@
 name: build and publish images
+permissions:
+  # the write permission is necessary to create the base tag, which reflects the repo state
+  # prior to any state finalization, even after merge, the pre-merge commit point needs to be known
+  # in order to see which items need post-merge steps based on prior changes
+  contents: write
+  checks: read
 
 on:
   push:
