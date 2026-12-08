@@ -42,15 +42,21 @@ jobs:
           # Read version from versioning step
           EXPECTED_VERSION=${{ steps.versioning.outputs.version }}
           EXPECTED_LBL_VERSION="labeller-${{ steps.versioning.outputs.version }}"
+          EXPECTED_DP_VERSION="${{ steps.versioning.outputs.version }}"
 
           # Read versions from Helm values.yaml
           DP_TAG=$(grep -A4 "^dp:" helm/amd-gpu/values.yaml | grep "tag:" | sed 's/.*tag: *"\(.*\)".*/\1/')
           LBL_TAG=$(grep -A4 "^lbl:" helm/amd-gpu/values.yaml | grep "tag:" | sed 's/.*tag: *"\(.*\)".*/\1/')
 
+          # Read version from Chart.yaml
+          CHART_VERSION=$(grep "^[[:space:]]*version:" helm/amd-gpu/Chart.yaml | sed 's/.*version: *"\(.*\)".*/\1/')
+
           echo "Expected dp.image.tag: ${EXPECTED_VERSION}"
           echo "Actual dp.image.tag: ${DP_TAG}"
           echo "Expected lbl.image.tag: ${EXPECTED_LBL_VERSION}"
           echo "Actual lbl.image.tag: ${LBL_TAG}"
+          echo "Expected chart version: ${EXPECTED_DP_VERSION}"
+          echo "Actual chart version: ${CHART_VERSION}"
 
           if [ "${DP_TAG}" != "${EXPECTED_VERSION}" ]; then
             echo "ERROR: dp.image.tag (${DP_TAG}) does not match expected version (${EXPECTED_VERSION})"
@@ -59,6 +65,11 @@ jobs:
 
           if [ "${LBL_TAG}" != "${EXPECTED_LBL_VERSION}" ]; then
             echo "ERROR: lbl.image.tag (${LBL_TAG}) does not match expected version (${EXPECTED_LBL_VERSION})"
+            exit 1
+          fi
+
+          if [ "${CHART_VERSION}" != "${EXPECTED_DP_VERSION}" ]; then
+            echo "ERROR: chart version (${CHART_VERSION}) does not match expected version (${EXPECTED_DP_VERSION})"
             exit 1
           fi
 
