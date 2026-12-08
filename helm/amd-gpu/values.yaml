@@ -6,9 +6,9 @@ labeller:
 
 dp:
   image:
-    repository: docker.io/exadrift/k8s-device-plugin
+    repository: exadrift/k8s-device-plugin
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "0.0.1"
+    tag: "0.0.2"
   resources: {}
 
   # Number of replicas to expose for each GPU. Useful for sharing a single GPU
@@ -25,8 +25,8 @@ dp:
 
 lbl:
   image:
-    repository: docker.io/rocm/k8s-device-plugin
-    tag: "labeller-0.0.1"
+    repository: exadrift/k8s-device-plugin
+    tag: "labeller-0.0.2"
   serviceAccount:
     annotations: {}
   securityContext:
