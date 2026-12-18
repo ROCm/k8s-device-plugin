@@ -51,7 +51,10 @@ RUN mkdir -p /licenses && \
     microdnf install -y ca-certificates libdrm && \
     microdnf clean all
 ADD ./LICENSE /licenses/LICENSE
-WORKDIR /root/
-COPY --from=builder /go/bin/k8s-node-labeller .
+# Installed outside /root, which is mode 0550, so the labeller can also run
+# under a non-root UID. The link keeps manifests that run ./k8s-node-labeller
+# from /root working.
+COPY --from=builder /go/bin/k8s-node-labeller /usr/local/bin/k8s-node-labeller
+RUN ln -s /usr/local/bin/k8s-node-labeller /root/k8s-node-labeller
 COPY --from=builder /go/src/github.com/ROCm/k8s-device-plugin/cmd/k8s-node-labeller/amdgpu.ids /usr/share/libdrm/amdgpu.ids
-CMD ["./k8s-node-labeller"]
+CMD ["k8s-node-labeller"]
