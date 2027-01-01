@@ -107,6 +107,10 @@ func createLabels(kind string, entries map[string]int) map[string]string {
 	return labels
 }
 
+func parseDeviceID(raw []byte) string {
+	return strings.TrimPrefix(strings.TrimSpace(string(raw)), "0x")
+}
+
 var reSizeInBytes = regexp.MustCompile(`size_in_bytes\s(\d+)`)
 var reSimdCount = regexp.MustCompile(`simd_count\s(\d+)`)
 var reSimdPerCu = regexp.MustCompile(`simd_per_cu\s(\d+)`)
@@ -197,9 +201,9 @@ var labelGenerators = map[string]func(map[string]map[string]interface{}) map[str
 				log.Error(err, devidPath)
 				continue
 			}
-			devid := strings.TrimSpace(string(b))
-			if devid[0:2] == "0x" {
-				devid = devid[2:]
+			devid := parseDeviceID(b)
+			if devid == "" {
+				continue
 			}
 			counts[devid]++
 		}

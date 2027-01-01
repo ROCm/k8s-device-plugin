@@ -52,7 +52,7 @@ func TestInitLabelLists(t *testing.T) {
 		experimentalLabelMap[label] = true
 	}
 	if !reflect.DeepEqual(experimentalLabelMap, expectedAllExperimentalLabelKeys) {
-		t.Errorf("failed to get expected all experimental labels during init, got %+v, expect %+v", labelMap, expectedAllLabelKeys)
+		t.Errorf("failed to get expected all experimental labels during init, got %+v, expect %+v", experimentalLabelMap, expectedAllExperimentalLabelKeys)
 	}
 }
 
@@ -121,5 +121,30 @@ func TestRemoveOldNodeLabels(t *testing.T) {
 		if !reflect.DeepEqual(tc.inputNode.Labels, tc.expectLabels) {
 			t.Errorf("failed to get expected node labels after removing old labels, got %+v, expect %+v", tc.inputNode.Labels, tc.expectLabels)
 		}
+	}
+}
+
+func TestParseDeviceID(t *testing.T) {
+	testCases := []struct {
+		name string
+		raw  []byte
+		want string
+	}{
+		{name: "hex prefix with newline", raw: []byte("0x740f\n"), want: "740f"},
+		{name: "hex prefix without newline", raw: []byte("0x74a1"), want: "74a1"},
+		{name: "no prefix", raw: []byte("740f\n"), want: "740f"},
+		{name: "surrounding whitespace", raw: []byte("  0x740f  \n"), want: "740f"},
+		{name: "empty input", raw: []byte(""), want: ""},
+		{name: "whitespace only", raw: []byte(" \n\t "), want: ""},
+		{name: "single byte", raw: []byte("7"), want: "7"},
+		{name: "prefix only", raw: []byte("0x\n"), want: ""},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := parseDeviceID(tc.raw); got != tc.want {
+				t.Errorf("parseDeviceID(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
 	}
 }
