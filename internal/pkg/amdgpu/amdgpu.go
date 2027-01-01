@@ -385,7 +385,7 @@ func openAMDGPU(cardName string) (C.amdgpu_device_handle, error) {
 	rc := C.amdgpu_device_initialize(devFd, &major, &minor, &devHandle)
 
 	if rc < 0 {
-		return nil, fmt.Errorf("Fail to initialize %s: %d", devPath, err)
+		return nil, fmt.Errorf("Fail to initialize %s: %d", devPath, rc)
 	}
 	glog.Infof("Initialized AMD GPU version: major %d, minor %d", major, minor)
 
